@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { base58 } from '@scure/base'
+import { base58, base64urlnopad } from '@scure/base'
 import { describe, it, expect } from 'vitest'
 import {
   createMultihash,
@@ -15,7 +15,7 @@ function digestOf(algorithm: string, input: string): Uint8Array {
 
 function hexToBytes(hex: string): Uint8Array {
   return new Uint8Array(
-    hex.match(/../g)!.map((byte) => Number.parseInt(byte, 16))
+    hex.match(/../g)!.map(byte => Number.parseInt(byte, 16))
   )
 }
 
@@ -150,7 +150,13 @@ describe('multihash', () => {
 
   it('rejects varints longer than the supported maximum', () => {
     const oversized = new Uint8Array([
-      0x12, 0xff, 0xff, 0xff, 0xff, 0x7f, ...sha256DigestBytes
+      0x12,
+      0xff,
+      0xff,
+      0xff,
+      0xff,
+      0x7f,
+      ...sha256DigestBytes
     ])
     expect(() => decodeMultihash(oversized)).toThrow(
       'Invalid varint: longer than 2 bytes'
@@ -265,7 +271,7 @@ describe('multikey', () => {
 
   it('rejects a multikey without the base58btc "z" prefix', () => {
     expect(() => decodeMultikey({ multikey: x25519Multikey.slice(1) })).toThrow(
-      'Invalid multikey: expected a base58btc "z" prefix'
+      'Invalid multikey: expected a base58btc "z" or base64url "u" prefix'
     )
   })
 
@@ -396,5 +402,176 @@ describe('multikey', () => {
         expectedCodec: MultikeyCodec.ED25519_PUB
       })
     ).toThrow('Unexpected multikey codec: expected 0xed, got 0x1300')
+  })
+
+  describe('ML-DSA', () => {
+    function mldsaMultikeyOf(prefix: number[], keyBytes: Uint8Array): string {
+      return (
+        'u' + base64urlnopad.encode(new Uint8Array([...prefix, ...keyBytes]))
+      )
+    }
+
+    function fillerOf(length: number): Uint8Array {
+      return new Uint8Array(length).map((_, index) => (index + 1) % 256)
+    }
+
+    const publicVectors: Array<{
+      name: string
+      prefix: number[]
+      codec: MultikeyCodec
+      keyLength: number
+      stringPrefix: string
+    }> = [
+      {
+        name: 'mldsa-44-pub',
+        prefix: [0x90, 0x24],
+        codec: MultikeyCodec.MLDSA44_PUB,
+        keyLength: 1312,
+        stringPrefix: 'ukC'
+      },
+      {
+        name: 'mldsa-65-pub',
+        prefix: [0x91, 0x24],
+        codec: MultikeyCodec.MLDSA65_PUB,
+        keyLength: 1952,
+        stringPrefix: 'ukS'
+      },
+      {
+        name: 'mldsa-87-pub',
+        prefix: [0x92, 0x24],
+        codec: MultikeyCodec.MLDSA87_PUB,
+        keyLength: 2592,
+        stringPrefix: 'uki'
+      }
+    ]
+
+    for (const vector of publicVectors) {
+      it(`decodes a ${vector.name} multikey`, () => {
+        const bytes = fillerOf(vector.keyLength)
+        const multikey = mldsaMultikeyOf(vector.prefix, bytes)
+        expect(multikey.startsWith(vector.stringPrefix)).toBe(true)
+        expect(
+          decodeMultikey({ multikey, expectedCodec: vector.codec })
+        ).toEqual({ codec: vector.codec, keyBytes: bytes })
+      })
+    }
+
+    const seedVectors: Array<{
+      name: string
+      prefix: number[]
+      codec: MultikeyCodec
+    }> = [
+      {
+        name: 'mldsa-44-priv-seed',
+        prefix: [0x9a, 0x26],
+        codec: MultikeyCodec.MLDSA44_PRIV_SEED
+      },
+      {
+        name: 'mldsa-65-priv-seed',
+        prefix: [0x9b, 0x26],
+        codec: MultikeyCodec.MLDSA65_PRIV_SEED
+      },
+      {
+        name: 'mldsa-87-priv-seed',
+        prefix: [0x9c, 0x26],
+        codec: MultikeyCodec.MLDSA87_PRIV_SEED
+      }
+    ]
+
+    for (const vector of seedVectors) {
+      it(`decodes a ${vector.name} multikey`, () => {
+        const bytes = fillerOf(32)
+        expect(
+          decodeMultikey({
+            multikey: mldsaMultikeyOf(vector.prefix, bytes),
+            expectedCodec: vector.codec
+          })
+        ).toEqual({ codec: vector.codec, keyBytes: bytes })
+      })
+    }
+
+    const mldsa44Multikey = mldsaMultikeyOf([0x90, 0x24], fillerOf(1312))
+
+    it('rejects an ML-DSA codec other than the expected one', () => {
+      expect(() =>
+        decodeMultikey({
+          multikey: mldsa44Multikey,
+          expectedCodec: MultikeyCodec.MLDSA65_PUB
+        })
+      ).toThrow('Unexpected multikey codec: expected 0x1211, got 0x1210')
+    })
+
+    it('rejects an ML-DSA key where ed25519-pub is expected', () => {
+      expect(() =>
+        decodeMultikey({
+          multikey: mldsa44Multikey,
+          expectedCodec: MultikeyCodec.ED25519_PUB
+        })
+      ).toThrow('Unexpected multikey codec: expected 0xed, got 0x1210')
+    })
+
+    it('rejects an ML-DSA public key that is too short', () => {
+      const tooShort = mldsaMultikeyOf([0x90, 0x24], fillerOf(1311))
+      expect(() => decodeMultikey({ multikey: tooShort })).toThrow(
+        'Invalid key length for multikey codec 0x1210: expected 1312, got 1311'
+      )
+    })
+
+    it('rejects an ML-DSA public key with a trailing byte', () => {
+      const tooLong = mldsaMultikeyOf([0x90, 0x24], fillerOf(1313))
+      expect(() => decodeMultikey({ multikey: tooLong })).toThrow(
+        'Invalid multikey: unexpected trailing bytes'
+      )
+    })
+
+    it('rejects an ML-DSA key encoded as base58btc', () => {
+      const asBase58 = multikeyOf([0x90, 0x24], fillerOf(1312))
+      expect(() => decodeMultikey({ multikey: asBase58 })).toThrow(
+        'Invalid multikey: codec 0x1210 must be base64url ("u") encoded'
+      )
+    })
+
+    it('rejects an ed25519-pub key encoded as base64url', () => {
+      const asBase64url = mldsaMultikeyOf([0xed, 0x01], keyBytes)
+      expect(() => decodeMultikey({ multikey: asBase64url })).toThrow(
+        'Invalid multikey: codec 0xed must be base58btc ("z") encoded'
+      )
+    })
+
+    it('rejects a base64url payload with an invalid character', () => {
+      expect(() => decodeMultikey({ multikey: 'ukC+/' })).toThrow(
+        'Invalid multikey: malformed base64url payload'
+      )
+    })
+
+    it('rejects a padded base64url payload', () => {
+      const padded = mldsa44Multikey + '=='
+      expect(() => decodeMultikey({ multikey: padded })).toThrow(
+        'Invalid multikey: malformed base64url payload'
+      )
+    })
+
+    it('rejects a base64url payload with non-zero trailing bits', () => {
+      // 1313 bytes (2 prefix + 1311 key) leave 2 spare bits in the last
+      // character. Setting them gives a non-canonical string for the same
+      // bytes.
+      const canonical = mldsaMultikeyOf([0x90, 0x24], fillerOf(1311))
+      const alphabet =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+      const last = alphabet.indexOf(canonical.at(-1)!)
+      const tampered = canonical.slice(0, -1) + alphabet[last | 0b11]
+      expect(tampered).not.toBe(canonical)
+      expect(() => decodeMultikey({ multikey: tampered })).toThrow(
+        'Invalid multikey: malformed base64url payload'
+      )
+    })
+
+    it('rejects an unknown multibase prefix', () => {
+      expect(() =>
+        decodeMultikey({ multikey: 'm' + mldsa44Multikey.slice(1) })
+      ).toThrow(
+        'Invalid multikey: expected a base58btc "z" or base64url "u" prefix'
+      )
+    })
   })
 })

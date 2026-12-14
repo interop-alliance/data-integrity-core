@@ -14,7 +14,9 @@ import {
 describe('isVerifiableCredential', () => {
   it('accepts an object whose type array includes VerifiableCredential', () => {
     expect(
-      isVerifiableCredential({ type: ['VerifiableCredential', 'FooCredential'] })
+      isVerifiableCredential({
+        type: ['VerifiableCredential', 'FooCredential']
+      })
     ).toBe(true)
   })
 
@@ -47,18 +49,18 @@ describe('isVerifiableCredential', () => {
 
 describe('isVerifiablePresentation', () => {
   it('accepts an object whose type includes VerifiablePresentation', () => {
-    expect(
-      isVerifiablePresentation({ type: ['VerifiablePresentation'] })
-    ).toBe(true)
+    expect(isVerifiablePresentation({ type: ['VerifiablePresentation'] })).toBe(
+      true
+    )
     expect(isVerifiablePresentation({ type: 'VerifiablePresentation' })).toBe(
       true
     )
   })
 
   it('rejects a Verifiable Credential', () => {
-    expect(
-      isVerifiablePresentation({ type: ['VerifiableCredential'] })
-    ).toBe(false)
+    expect(isVerifiablePresentation({ type: ['VerifiableCredential'] })).toBe(
+      false
+    )
   })
 
   it('rejects objects with no type', () => {
@@ -87,9 +89,9 @@ describe('isCredential (context-discriminating)', () => {
   })
 
   it('rejects a DID document context', () => {
-    expect(
-      isCredential({ '@context': ['https://www.w3.org/ns/did/v1'] })
-    ).toBe(false)
+    expect(isCredential({ '@context': ['https://www.w3.org/ns/did/v1'] })).toBe(
+      false
+    )
   })
 
   it('rejects objects with no context', () => {
@@ -123,7 +125,9 @@ describe('isVerificationKey', () => {
   })
 
   it('rejects other key types and non-objects', () => {
-    expect(isVerificationKey({ type: 'Ed25519VerificationKey2018' })).toBe(false)
+    expect(isVerificationKey({ type: 'Ed25519VerificationKey2018' })).toBe(
+      false
+    )
     expect(isVerificationKey({})).toBe(false)
     expect(isVerificationKey(null)).toBe(false)
   })

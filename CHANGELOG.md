@@ -1,5 +1,19 @@
 # @interop/data-integrity-core Changelog
 
+## 8.15.0 - TBD
+
+### Added
+
+- ML-DSA-44, ML-DSA-65 and ML-DSA-87 public and seed codecs in
+  `MultikeyCodec`. `decodeMultikey` decodes their base64url `u` multikeys.
+
+### Changed
+
+- `decodeMultikey` accepts each codec in one multibase encoding only. ML-DSA
+  codecs must be base64url (`u`). All other codecs must be base58btc (`z`).
+- The unknown-prefix error message is now `Invalid multikey: expected a
+  base58btc "z" or base64url "u" prefix`.
+
 ## 8.14.0 - 2026-12-13
 
 ### Added

@@ -9,10 +9,7 @@
  *
  * @see https://w3c-ccg.github.io/vp-request-spec/
  */
-import type {
-  IVerifiableCredential,
-  IVerifiablePresentation
-} from './VCDM.js'
+import type { IVerifiableCredential, IVerifiablePresentation } from './VCDM.js'
 import type { IZcap } from './ZCap.js'
 
 /**
@@ -109,8 +106,7 @@ export type IVPRInteract = {
  *
  * @see https://w3c-ccg.github.io/vp-request-spec/#query-types
  */
-export type IVPRQuery =
-  IQueryByExample | IDIDAuthenticationQuery | IZcapQuery
+export type IVPRQuery = IQueryByExample | IDIDAuthenticationQuery | IZcapQuery
 
 /**
  * The cryptosuites a verifier will accept for the response proof. VCALM types
@@ -211,7 +207,10 @@ export type IZcapQuery = {
  * request.
  */
 export type WalletApiMessage =
-  IExchangeInvitation | IVPRequest | IVPOffer | IIssueRequest
+  | IExchangeInvitation
+  | IVPRequest
+  | IVPOffer
+  | IIssueRequest
 
 /**
  * The wallet's response to a request, delivered by whichever transport received

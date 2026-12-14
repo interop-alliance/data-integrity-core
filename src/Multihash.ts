@@ -4,15 +4,16 @@
  * identifier, a varint-prefixed digest length, and the raw digest bytes.
  * Alongside it, a multikey decoder for the sibling multiformats layout --
  * a varint-prefixed multicodec key type followed by the raw key bytes --
- * carried as a base58btc multibase string.
+ * carried as a multibase string (base58btc, or base64url for ML-DSA keys).
  *
  * This module has no hashing dependency of its own -- callers compute the
  * digest (SHA-256, SHA-384, SHA3-256, SHA3-384, ...) with whatever runtime
  * primitive they already have and pass the resulting bytes in. It only
  * encodes and decodes the multihash byte layout. It stays hashing-free with
- * the multikey decoder too: base58 is a pure codec, not a hash.
+ * the multikey decoder too: base58 and base64url are pure codecs, not
+ * hashes.
  */
-import { base58 } from '@scure/base'
+import { base58, base64urlnopad } from '@scure/base'
 
 /**
  * Supported Multihash algorithm identifiers.
@@ -26,7 +27,8 @@ export enum MultihashAlgorithm {
 
 /**
  * Supported multikey (multicodec key) identifiers, public and private, for
- * the Ed25519/X25519 and NIST P-curve suites.
+ * the Ed25519/X25519, NIST P-curve and ML-DSA suites. The ML-DSA private
+ * codecs are the 32-byte seed forms (`mldsa-*-priv-seed`).
  */
 export enum MultikeyCodec {
   ED25519_PUB = 0xed,
@@ -38,7 +40,13 @@ export enum MultikeyCodec {
   P521_PUB = 0x1202,
   P256_PRIV = 0x1306,
   P384_PRIV = 0x1307,
-  P521_PRIV = 0x1308
+  P521_PRIV = 0x1308,
+  MLDSA44_PUB = 0x1210,
+  MLDSA65_PUB = 0x1211,
+  MLDSA87_PUB = 0x1212,
+  MLDSA44_PRIV_SEED = 0x131a,
+  MLDSA65_PRIV_SEED = 0x131b,
+  MLDSA87_PRIV_SEED = 0x131c
 }
 
 /**
@@ -58,8 +66,29 @@ const KEY_LENGTHS: Record<MultikeyCodec, number[]> = {
   [MultikeyCodec.P521_PUB]: [67],
   [MultikeyCodec.P256_PRIV]: [32],
   [MultikeyCodec.P384_PRIV]: [48],
-  [MultikeyCodec.P521_PRIV]: [66]
+  [MultikeyCodec.P521_PRIV]: [66],
+  // ML-DSA public key sizes per FIPS 204; the private form is the seed
+  [MultikeyCodec.MLDSA44_PUB]: [1312],
+  [MultikeyCodec.MLDSA65_PUB]: [1952],
+  [MultikeyCodec.MLDSA87_PUB]: [2592],
+  [MultikeyCodec.MLDSA44_PRIV_SEED]: [32],
+  [MultikeyCodec.MLDSA65_PRIV_SEED]: [32],
+  [MultikeyCodec.MLDSA87_PRIV_SEED]: [32]
 }
+
+/**
+ * Codecs whose multikey is base64url (the `u` multibase prefix), per the
+ * Quantum-Resistant Cryptosuites spec. Every other codec is base58btc (the
+ * `z` prefix).
+ */
+const BASE64URL_CODECS: ReadonlySet<MultikeyCodec> = new Set([
+  MultikeyCodec.MLDSA44_PUB,
+  MultikeyCodec.MLDSA65_PUB,
+  MultikeyCodec.MLDSA87_PUB,
+  MultikeyCodec.MLDSA44_PRIV_SEED,
+  MultikeyCodec.MLDSA65_PRIV_SEED,
+  MultikeyCodec.MLDSA87_PRIV_SEED
+])
 
 /**
  * Expected digest lengths for each algorithm (in bytes).
@@ -253,22 +282,28 @@ export function decodeMultihash(
 /**
  * Decodes a multikey -- a multicodec-prefixed key, per the multiformats
  * multicodec table (https://github.com/multiformats/multicodec) -- carried as
- * a base58btc multibase string (the `z` prefix). The leading varint names the
- * key type and the remaining bytes are the raw key.
+ * a multibase string. The leading varint names the key type and the
+ * remaining bytes are the raw key.
  *
- * Both the public- and private-key codecs of the Ed25519/X25519 and NIST
- * P-curve suites are covered. The public and private codecs of one curve are
- * distinct codecs, so an `ED25519_PUB` expectation still rejects an
- * `ED25519_PRIV` multikey (and the other way round).
+ * Both the public- and private-key codecs of the Ed25519/X25519, NIST
+ * P-curve and ML-DSA suites are covered. The public and private codecs of
+ * one curve are distinct codecs, so an `ED25519_PUB` expectation still
+ * rejects an `ED25519_PRIV` multikey (and the other way round).
+ *
+ * Each codec has one multibase encoding, so each key has exactly one
+ * multikey string. ML-DSA keys are base64url without padding (the `u`
+ * prefix). All other keys are base58btc (the `z` prefix). A key in the other
+ * encoding is rejected.
  *
  * The expectation parameter sits on the codec here and on the algorithm in
  * `decodeMultihash`, because the two layouts carry different identifiers: a
  * multihash has no multikey codec, and a multikey has no digest algorithm.
  *
- * Decoding stays hashing-free; base58 is a pure codec.
+ * Decoding stays hashing-free; base58 and base64url are pure codecs.
  *
  * @param options {object}
- * @param options.multikey {string} The `z`-prefixed base58btc multikey.
+ * @param options.multikey {string} The multikey: `z`-prefixed base58btc, or
+ *   `u`-prefixed base64url for ML-DSA.
  * @param [options.expectedCodec] {MultikeyCodec} When supplied, the decoded
  *   codec must match it.
  * @returns {{ codec: MultikeyCodec, keyBytes: Uint8Array }} The decoded codec
@@ -281,17 +316,21 @@ export function decodeMultikey({
   multikey: string
   expectedCodec?: MultikeyCodec
 }): { codec: MultikeyCodec; keyBytes: Uint8Array } {
-  if (!multikey.startsWith('z')) {
-    throw new Error('Invalid multikey: expected a base58btc "z" prefix')
+  const isBase64url = multikey.startsWith('u')
+  if (!isBase64url && !multikey.startsWith('z')) {
+    throw new Error(
+      'Invalid multikey: expected a base58btc "z" or base64url "u" prefix'
+    )
   }
 
   let bytes: Uint8Array
   try {
-    bytes = base58.decode(multikey.slice(1))
+    bytes = (isBase64url ? base64urlnopad : base58).decode(multikey.slice(1))
   } catch (err) {
-    throw new Error('Invalid multikey: malformed base58btc payload', {
-      cause: err
-    })
+    throw new Error(
+      `Invalid multikey: malformed ${isBase64url ? 'base64url' : 'base58btc'} payload`,
+      { cause: err }
+    )
   }
 
   // Decode the multicodec identifier
@@ -307,6 +346,14 @@ export function decodeMultikey({
   if (expectedCodec !== undefined && codec !== expectedCodec) {
     throw new Error(
       `Unexpected multikey codec: expected 0x${expectedCodec.toString(16)}, got 0x${codec.toString(16)}`
+    )
+  }
+
+  // Require the codec's own multibase encoding so each logical multikey has
+  // exactly one string representation
+  if (BASE64URL_CODECS.has(codec as MultikeyCodec) !== isBase64url) {
+    throw new Error(
+      `Invalid multikey: codec 0x${codec.toString(16)} must be ${isBase64url ? 'base58btc ("z")' : 'base64url ("u")'} encoded`
     )
   }
 

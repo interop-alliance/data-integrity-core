@@ -149,7 +149,10 @@ export class SHA256HMACKey implements IHMAC {
       true,
       ['sign', 'verify']
     )) as CryptoKey
-    return new SHA256HMACKey({ id: id ?? `urn:uuid:${crypto.randomUUID()}`, key })
+    return new SHA256HMACKey({
+      id: id ?? `urn:uuid:${crypto.randomUUID()}`,
+      key
+    })
   }
 
   /**

@@ -399,7 +399,9 @@ export abstract class AbstractKeyPair implements IKeyPairCore {
       }
     }
     if (checkRevoked && (document.revoked ?? '') !== '') {
-      throw new Error(`Key has been revoked since: "${document.revoked ?? ''}".`)
+      throw new Error(
+        `Key has been revoked since: "${document.revoked ?? ''}".`
+      )
     }
     return await this.from(document)
   }

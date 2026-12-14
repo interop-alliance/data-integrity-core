@@ -131,9 +131,9 @@ describe('SHA256HMACKey', () => {
           })
         ).toBe(true)
         const tampered = new TextEncoder().encode(`${data} `)
-        expect(
-          await hmac.verify({ data: tampered, signature: knownTag })
-        ).toBe(false)
+        expect(await hmac.verify({ data: tampered, signature: knownTag })).toBe(
+          false
+        )
       })
     }
   })

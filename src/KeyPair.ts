@@ -72,8 +72,7 @@ export type IMultikeyDocument = IPublicMultikey | IMultikeyPair
  * applicable). Public variants forbid the private scalar `d` via `d?: never`,
  * so a secret JWK is not assignable to a public JWK at the type level.
  *
- * Add new key types (e.g. post-quantum ML-DSA `kty: 'AKP'`) by appending a
- * public/secret pair to the unions below.
+ * Add new key types by appending a public/secret pair to the unions below.
  *
  * @see https://datatracker.ietf.org/doc/html/rfc7517
  * @see https://datatracker.ietf.org/doc/html/rfc7518
@@ -150,8 +149,39 @@ export interface IRSASecretJWK extends IRSAJWKCore {
   qi?: string
 }
 
-export type IPublicJWK = IECPublicJWK | IOKPPublicJWK | IRSAPublicJWK
-export type ISecretJWK = IECSecretJWK | IOKPSecretJWK | IRSASecretJWK
+/**
+ * AKP (Algorithm Key Pair) keys, used by post-quantum algorithms such as
+ * ML-DSA. The `alg` parameter is required, and names the algorithm (for
+ * example 'ML-DSA-44', 'ML-DSA-65' or 'ML-DSA-87').
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc9964
+ */
+export interface IAKPJWKCore {
+  kty: 'AKP'
+  alg: string
+  // Public key, base64url-encoded
+  pub: string
+  kid?: string
+  use?: 'sig' | 'enc'
+}
+export interface IAKPPublicJWK extends IAKPJWKCore {
+  priv?: never
+}
+export interface IAKPSecretJWK extends IAKPJWKCore {
+  // Private key (for ML-DSA, the 32-byte seed), base64url-encoded
+  priv: string
+}
+
+export type IPublicJWK =
+  | IECPublicJWK
+  | IOKPPublicJWK
+  | IRSAPublicJWK
+  | IAKPPublicJWK
+export type ISecretJWK =
+  | IECSecretJWK
+  | IOKPSecretJWK
+  | IRSASecretJWK
+  | IAKPSecretJWK
 
 /**
  * JWK-backed verification material -- contains public key material only.

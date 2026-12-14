@@ -1,5 +1,13 @@
 # @interop/data-integrity-core Changelog
 
+## 8.13.0 - TBD
+
+### Added
+
+- `IAKPJWKCore`, `IAKPPublicJWK` and `IAKPSecretJWK` types for JWKs with the
+  `AKP` key type (ML-DSA and other post-quantum algorithms). `IPublicJWK` and
+  `ISecretJWK` now include them.
+
 ## 8.12.0 - 2026-11-15
 
 ### Added

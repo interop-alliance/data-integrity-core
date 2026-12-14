@@ -1,5 +1,16 @@
 # @interop/data-integrity-core Changelog
 
+## 8.16.0 - TBD
+
+### Added
+
+- `@interop/data-integrity-core/sha2digest` subpath export with
+  `sha256digest`, `sha384digest` and `sha512digest` (`({ string })` to
+  `Promise<Uint8Array>`). The `react-native`, `browser` and default
+  conditions select a pure-JS, WebCrypto or `node:crypto` implementation.
+  The root entry does not export them.
+- `@noble/hashes` dependency (used by the React Native digest variant).
+
 ## 8.15.0 - 2026-12-14
 
 ### Added

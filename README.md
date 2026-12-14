@@ -76,6 +76,21 @@ optional and exist only for narrower imports; each re-exports a subset of what
 the root already provides. You never need a subpath to reach a type listed
 below.
 
+### SHA-2 digests (`/sha2digest`)
+
+The `@interop/data-integrity-core/sha2digest` subpath exports `sha256digest`,
+`sha384digest` and `sha512digest`. Each takes `{ string }` and returns a
+`Promise<Uint8Array>` of the digest of the string's UTF-8 bytes. The package
+export map selects the implementation per platform: `node:crypto` on Node,
+WebCrypto in browsers, and pure JS (`@noble/hashes`) on React Native. The root
+entry does not export them, so it stays free of `node:crypto`.
+
+```ts
+import { sha256digest } from '@interop/data-integrity-core/sha2digest'
+
+const digest = await sha256digest({ string: 'hello world' })
+```
+
 ### Exported Types/Interfaces
 
 * `IVerifiableCredential` and `IVerifiablePresentation`

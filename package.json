@@ -65,6 +65,13 @@
       "types": "./dist/ZCap.d.ts",
       "default": "./dist/ZCap.js"
     },
+    "./sha2digest": {
+      "types": "./dist/sha2digest.d.ts",
+      "react-native": "./dist/sha2digest-reactnative.js",
+      "browser": "./dist/sha2digest-browser.js",
+      "import": "./dist/sha2digest.js",
+      "default": "./dist/sha2digest.js"
+    },
     "./package.json": "./package.json"
   },
   "module": "dist/index.js",
@@ -113,6 +120,7 @@
   "homepage": "https://github.com/interop-alliance/data-integrity-core",
   "bugs": "https://github.com/interop-alliance/data-integrity-core/issues",
   "dependencies": {
+    "@noble/hashes": "^2.5.0",
     "@scure/base": "^2.3.0"
   }
 }

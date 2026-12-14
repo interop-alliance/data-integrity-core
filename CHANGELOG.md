@@ -1,6 +1,6 @@
 # @interop/data-integrity-core Changelog
 
-## 8.13.0 - TBD
+## 8.13.0 - 2026-12-13
 
 ### Added
 

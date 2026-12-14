@@ -1,5 +1,13 @@
 # @interop/data-integrity-core Changelog
 
+## 8.14.0 - TBD
+
+### Added
+
+- `IMultikeySeedPair` type for a Multikey pair that carries its secret as
+  `secretSeedMultibase` (ML-DSA and other post-quantum keys). `IKeyPair` and
+  `IMultikeyDocument` now include it.
+
 ## 8.13.0 - 2026-12-13
 
 ### Added

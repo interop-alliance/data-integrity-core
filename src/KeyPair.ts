@@ -7,6 +7,7 @@ export type IKeyPair =
   | IVerificationKeyPair2018
   | IVerificationKeyPair2020
   | IMultikeyPair
+  | IMultikeySeedPair
   | IJSONWebKeyPair
 
 export type IPublicKey =
@@ -56,16 +57,30 @@ export interface IPublicMultikey extends IKeyPairCore {
 export interface IMultikeyPair extends IPublicMultikey {
   secretKeyMultibase: string
 }
+/**
+ * A Multikey pair whose secret material is the key generation seed, as used by
+ * ML-DSA and other post-quantum keys. For those keys `secretKeyMultibase` names
+ * the expanded secret key, so the seed has a property of its own.
+ *
+ * @see https://w3c.github.io/vc-di-quantum-resistant/
+ */
+export interface IMultikeySeedPair extends IPublicMultikey {
+  secretSeedMultibase: string
+}
 
 /**
  * Multikey verification-method document -- either public-only
- * (`IPublicMultikey`) or with secret material (`IMultikeyPair`). The union is
- * the natural input type for importers: a `'secretKeyMultibase' in document`
- * check narrows it to `IMultikeyPair`. Both arms guarantee `publicKeyMultibase`
- * per the Multikey spec.
+ * (`IPublicMultikey`) or with secret material (`IMultikeyPair` or
+ * `IMultikeySeedPair`). The union is the natural input type for importers: a
+ * `'secretKeyMultibase' in document` check narrows it to `IMultikeyPair`, and a
+ * `'secretSeedMultibase' in document` check narrows it to `IMultikeySeedPair`.
+ * Every arm guarantees `publicKeyMultibase` per the Multikey spec.
  * Used in various keys' from() factory methods.
  */
-export type IMultikeyDocument = IPublicMultikey | IMultikeyPair
+export type IMultikeyDocument =
+  | IPublicMultikey
+  | IMultikeyPair
+  | IMultikeySeedPair
 
 /**
  * JWK key types, modeled as discriminated unions over `kty` (and `crv` where
